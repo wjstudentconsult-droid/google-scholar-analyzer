@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scholar Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{--pri:#4f46e5;--pri2:#06b6d4;--bg:#f1f5f9;--txt:#1e293b;--mut:#64748b;--line:#e2e8f0}
+  *{box-sizing:border-box}
+  body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);margin:0}
+  header{position:relative;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;padding:40px 20px 32px;text-align:center}
+  header h1{margin:0 0 6px;font-size:2rem}
+  header p{margin:0;opacity:.9}
+  .lang-switch{position:absolute;top:14px;right:18px;display:flex;background:rgba(255,255,255,.18);border-radius:30px;padding:4px;gap:4px}
+  .lang-switch button{font-family:inherit;font-size:.9rem;font-weight:700;border:none;background:transparent;color:#fff;padding:6px 14px;border-radius:30px;cursor:pointer}
+  .lang-switch button.active{background:#fff;color:var(--pri)}
+  .container{max-width:1400px;margin:auto;padding:24px}
+  .card{background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 16px rgba(0,0,0,.06);margin-bottom:24px}
+  .card h2{margin:0 0 16px;font-size:1.4rem}
+  .drop{border:2px dashed #c7d2fe;border-radius:12px;padding:36px;text-align:center;cursor:pointer;background:#f8faff;transition:.2s}
+  .drop.over{background:#eef2ff;border-color:var(--pri)}
+  .drop .big{font-size:2.4rem}
+  .options{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:18px}
+  .options label{display:flex;gap:6px;align-items:center;color:var(--mut)}
+  select,input[type=text]{font-family:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+  .btn{font-family:inherit;font-size:1rem;font-weight:600;border:none;border-radius:10px;padding:10px 22px;cursor:pointer;transition:.2s}
+  .btn-main{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;font-size:1.1rem;padding:12px 32px}
+  .btn-main:disabled{opacity:.4;cursor:not-allowed}
+  .btn-reset{background:#fff;color:#dc2626;border:2px solid #fca5a5;font-size:1.05rem;padding:10px 24px}
+  .btn-reset:hover{background:#fef2f2;border-color:#dc2626}
+  .btn-sm{font-family:inherit;font-size:.85rem;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+  .btn-sm:hover{border-color:var(--pri);color:var(--pri)}
+  .btn-sm.active{background:#eef2ff;border-color:var(--pri);color:var(--pri)}
+  .btn-sm.primary{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .btn-green{background:#16a34a;color:#fff}.btn-blue{background:#2563eb;color:#fff}.btn-gray{background:#475569;color:#fff}
+  #status{margin-top:12px;color:var(--mut)}
+  #results{display:none}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:24px}
+  .kpi{background:#fff;border-radius:14px;padding:18px;box-shadow:0 4px 16px rgba(0,0,0,.05);border-left:5px solid var(--pri)}
+  .kpi .v{font-size:1.8rem;font-weight:700}
+  .kpi .l{color:var(--mut);font-size:.95rem}
+  .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:20px;margin-bottom:24px}
+  .chart-card{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 4px 16px rgba(0,0,0,.06)}
+  .chart-card.wide{grid-column:1/-1}
+  .chart-tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:6px}
+  .chart-box{position:relative;height:380px}
+  .sr-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .sr-toolbar .grow{flex:1;min-width:220px}
+  .table-wrap{overflow:auto;max-height:680px;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:.92rem}
+  th,td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+  th{background:#eef2ff;position:sticky;top:0;z-index:1;white-space:nowrap;cursor:pointer}
+  th.nosort{cursor:default}
+  td.title{min-width:280px}
+  td[contenteditable]{background:#fffbeb;min-width:170px;outline:none}
+  td[contenteditable]:focus{background:#fef3c7;box-shadow:inset 0 0 0 2px #f59e0b}
+  tr.dup td{background:#fef2f2}
+  .hint{color:var(--mut);font-size:.9rem;margin:6px 0 0}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.8rem;background:#e0e7ff;color:#3730a3}
+  .fab-reset{position:fixed;right:20px;bottom:20px;z-index:50;display:none;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="lang-switch">
+    <button id="langTH" data-lang="th">ไทย</button>
+    <button id="langEN" data-lang="en">EN</button>
+  </div>
+  <h1>📚 Scholar Analyzer</h1>
+  <p data-i18n="subtitle"></p>
+</header>
+
+<div class="container">
+  <!-- ส่วนอัปโหลด -->
+  <div class="card">
+    <h2 data-i18n="step1"></h2>
+    <div class="drop" id="drop">
+      <div class="big">📄</div>
+      <div data-i18n="dropMain"></div>
+      <div class="hint" data-i18n="dropHint"></div>
+      <input type="file" id="fileInput" accept=".csv" hidden>
+    </div>
+    <div class="options">
+      <label><input type="checkbox" id="optClean" checked> <span data-i18n="optClean"></span></label>
+      <label><span data-i18n="optSize"></span>
+        <select id="optSize">
+          <option value="1920x1080" selected>Full HD (1920×1080)</option>
+          <option value="2560x1440">2K (2560×1440)</option>
+          <option value="3840x2160">4K (3840×2160)</option>
+        </select>
+      </label>
+      <button class="btn btn-main" id="btnAnalyze" disabled data-i18n="btnAnalyze"></button>
+      <button class="btn btn-reset" id="btnReset" data-i18n="btnReset"></button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <!-- ส่วนผลลัพธ์ -->
+  <div id="results">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card" style="padding-bottom:8px"><h2 data-i18n="step2"></h2></div>
+    <div class="chart-grid" id="chartGrid"></div>
+
+    <div class="card">
+      <h2 data-i18n="step3"></h2>
+      <div class="sr-toolbar">
+        <input type="text" id="srSearch" class="grow" data-i18n-ph="searchPh">
+        <select id="srFilter">
+          <option value="all" data-i18n="fAll"></option>
+          <option value="Include" data-i18n="dec_Include"></option>
+          <option value="Exclude" data-i18n="dec_Exclude"></option>
+          <option value="Pending" data-i18n="dec_Pending"></option>
+        </select>
+        <button class="btn btn-green" id="dlXlsx">⬇ Excel (.xlsx)</button>
+        <button class="btn btn-blue" id="dlDoc">⬇ Word (.doc)</button>
+        <button class="btn btn-gray" id="dlCsv">⬇ CSV</button>
+      </div>
+      <div class="hint" id="srCount"></div>
+      <p class="hint" data-i18n="srHint"></p>
+      <div class="table-wrap" style="margin-top:10px">
+        <table>
+          <thead><tr id="srHead"></tr></thead>
+          <tbody id="srBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ปุ่มรีเซ็ตลอย (แสดงเมื่อมีผลวิเคราะห์) -->
+<button class="btn btn-reset fab-reset" id="fabReset" data-i18n="btnReset"></button>
+
+<script>
+/* ================= พจนานุกรม 2 ภาษา ================= */
+const I18N = {
+  th:{
+    pageTitle:'Scholar Analyzer – วิเคราะห์ข้อมูลจาก Google Scholar',
+    subtitle:'วิเคราะห์และนำเสนอข้อมูลบรรณานุกรมจาก Google Scholar พร้อมตาราง Systematic Review',
+    step1:'1) แนบไฟล์ CSV', step2:'2) กราฟวิเคราะห์ข้อมูล', step3:'3) ตาราง Systematic Review',
+    dropMain:'<b>คลิกเพื่อเลือกไฟล์</b> หรือลากไฟล์ .csv มาวางที่นี่',
+    dropHint:'รองรับคอลัมน์: Authors, Title, Publication, Volume, Number, Pages, Year, Publisher',
+    optClean:'ลบช่องว่างที่แทรกระหว่างคำภาษาไทย', optSize:'ขนาดรูป PNG:',
+    btnAnalyze:'🔍 วิเคราะห์ข้อมูล', btnReset:'🔄 รีเซ็ต',
+    stNoFile:'ยังไม่ได้เลือกไฟล์',
+    stLoaded:(f,n)=>`✅ โหลดไฟล์ <b>${f}</b> สำเร็จ จำนวน <b>${n}</b> รายการ — กดปุ่ม "วิเคราะห์ข้อมูล"`,
+    stError:m=>`❌ อ่านไฟล์ไม่สำเร็จ: ${m}`,
+    alertNoFile:'กรุณาแนบไฟล์ CSV ก่อน',
+    confirmReset:'ต้องการล้างข้อมูลทั้งหมดและเริ่มใหม่หรือไม่?\n(ข้อมูลที่พิมพ์ในตารางจะหายไป)',
+    searchPh:'🔎 ค้นหาชื่อเรื่อง ผู้แต่ง แหล่งตีพิมพ์ ...', fAll:'ทุกสถานะการคัดเลือก',
+    srHint:'💡 ช่องสีเหลืองพิมพ์แก้ไขได้ (วัตถุประสงค์ / ระเบียบวิธีวิจัย / ผลการศึกษา / หมายเหตุ) • แถวสีแดง = ชื่อเรื่องซ้ำ • คลิกหัวคอลัมน์เพื่อเรียงลำดับ • ไฟล์ที่ดาวน์โหลดจะเป็นไปตามตัวกรองและภาษาที่ใช้อยู่',
+    srCount:(a,b)=>`แสดง ${a} จาก ${b} รายการ`,
+    k1:'จำนวนเอกสารทั้งหมด', k2:'เอกสารไม่ซ้ำ', k3:'ช่วงปีที่ตีพิมพ์', k4:'แหล่งตีพิมพ์', k5:'ผู้แต่ง (ไม่ซ้ำ)', k6:'ผู้แต่งเฉลี่ย/เรื่อง',
+    showNum:'🔢 แสดงตัวเลข', hideNum:'🙈 ซ่อนตัวเลข', dlPng:'⬇ ดาวน์โหลด PNG',
+    c_year:'จำนวนผลงานตีพิมพ์รายปี', c_cum:'แนวโน้มจำนวนผลงานสะสม', c_type:'สัดส่วนประเภทเอกสาร', c_lang:'สัดส่วนภาษาของผลงาน',
+    c_stack:'จำนวนผลงานรายปี จำแนกตามประเภทเอกสาร', c_src:'แหล่งตีพิมพ์ที่พบมากที่สุด (Top 10)', c_authors:'ผู้แต่งที่มีผลงานมากที่สุด (Top 10)',
+    c_acount:'จำนวนผู้แต่งต่อผลงาน (ความร่วมมือ)', c_kw:'คำสำคัญที่พบบ่อยในชื่อเรื่อง (Top 15)', c_pages:'ความยาวของผลงาน (จำนวนหน้า)',
+    ax_year:'ปีที่ตีพิมพ์', ax_count:'จำนวนผลงาน (เรื่อง)', ax_cum:'จำนวนสะสม (เรื่อง)', ax_nAuthors:'จำนวนผู้แต่ง', ax_freq:'ความถี่ (ครั้ง)',
+    ds_count:'จำนวนผลงาน', ds_cum:'ผลงานสะสม', ds_n:'จำนวน', ds_freq:'ความถี่',
+    type_journal:'บทความวารสาร/ประชุมวิชาการ', type_thesis:'วิทยานิพนธ์/งานวิจัยสถาบัน', type_book:'หนังสือ/เอกสารเผยแพร่', type_unknown:'ไม่ระบุ',
+    lang_th:'ไทย', lang_other:'อังกฤษ/อื่น ๆ', unknown:'ไม่ระบุ',
+    aBin:n=>n>=5?'5+ คน':`${n} คน`, pBin:(a,b)=>b>=1e9?`${a}+ หน้า`:`${a}–${b} หน้า`,
+    dec_Include:'Include (คัดเข้า)', dec_Exclude:'Exclude (คัดออก)', dec_Pending:'รอพิจารณา',
+    dupNote:'ชื่อเรื่องซ้ำ (Duplicate)',
+    col_no:'ลำดับ', col_authors:'ผู้แต่ง', col_year:'ปี', col_title:'ชื่อเรื่อง', col_source:'แหล่งตีพิมพ์', col_volno:'ปีที่ (ฉบับที่)',
+    col_pages:'หน้า', col_type:'ประเภทเอกสาร', col_lang:'ภาษา', col_keywords:'คำสำคัญ', col_objective:'วัตถุประสงค์',
+    col_method:'ระเบียบวิธีวิจัย', col_findings:'ผลการศึกษาหลัก', col_decision:'ผลการคัดเลือก', col_note:'หมายเหตุ',
+    docTitle:'ตารางสรุปการทบทวนวรรณกรรมอย่างเป็นระบบ (Systematic Review)', docCount:n=>`จำนวนเอกสาร: ${n} รายการ`,
+    sumHead:'สรุปผลการคัดเลือก', sumCount:'จำนวน', sumTotal:'รวม'
+  },
+  en:{
+    pageTitle:'Scholar Analyzer – Google Scholar Data Analysis',
+    subtitle:'Analyze and visualize bibliographic data from Google Scholar with a Systematic Review table',
+    step1:'1) Upload CSV file', step2:'2) Analytical charts', step3:'3) Systematic Review table',
+    dropMain:'<b>Click to choose a file</b> or drag & drop a .csv file here',
+    dropHint:'Supported columns: Authors, Title, Publication, Volume, Number, Pages, Year, Publisher',
+    optClean:'Remove spaces inserted between Thai words', optSize:'PNG size:',
+    btnAnalyze:'🔍 Analyze data', btnReset:'🔄 Reset',
+    stNoFile:'No file selected',
+    stLoaded:(f,n)=>`✅ Loaded <b>${f}</b> successfully — <b>${n}</b> records. Click "Analyze data"`,
+    stError:m=>`❌ Failed to read file: ${m}`,
+    alertNoFile:'Please upload a CSV file first',
+    confirmReset:'Clear all data and start over?\n(Anything typed in the table will be lost)',
+    searchPh:'🔎 Search title, author, source ...', fAll:'All screening statuses',
+    srHint:'💡 Yellow cells are editable (Objective / Methodology / Findings / Notes) • Red rows = duplicate titles • Click a column header to sort • Downloads follow the current filter and language',
+    srCount:(a,b)=>`Showing ${a} of ${b} records`,
+    k1:'Total documents', k2:'Unique documents', k3:'Publication years', k4:'Sources', k5:'Unique authors', k6:'Avg. authors/paper',
+    showNum:'🔢 Show values', hideNum:'🙈 Hide values', dlPng:'⬇ Download PNG',
+    c_year:'Publications per Year', c_cum:'Cumulative Publication Trend', c_type:'Document Type Distribution', c_lang:'Publication Language',
+    c_stack:'Publications per Year by Document Type', c_src:'Top 10 Publication Sources', c_authors:'Top 10 Most Productive Authors',
+    c_acount:'Authors per Publication (Collaboration)', c_kw:'Top 15 Title Keywords', c_pages:'Publication Length (Pages)',
+    ax_year:'Publication year', ax_count:'Number of publications', ax_cum:'Cumulative publications', ax_nAuthors:'Number of authors', ax_freq:'Frequency',
+    ds_count:'Publications', ds_cum:'Cumulative', ds_n:'Count', ds_freq:'Frequency',
+    type_journal:'Journal/Conference article', type_thesis:'Thesis/Institutional research', type_book:'Book/Other publication', type_unknown:'Not specified',
+    lang_th:'Thai', lang_other:'English/Other', unknown:'N/A',
+    aBin:n=>n>=5?'5+ authors':`${n} author${n>1?'s':''}`, pBin:(a,b)=>b>=1e9?`${a}+ pages`:`${a}–${b} pages`,
+    dec_Include:'Include', dec_Exclude:'Exclude', dec_Pending:'Pending',
+    dupNote:'Duplicate title',
+    col_no:'No.', col_authors:'Authors', col_year:'Year', col_title:'Title', col_source:'Source', col_volno:'Vol. (No.)',
+    col_pages:'Pages', col_type:'Document type', col_lang:'Language', col_keywords:'Keywords', col_objective:'Objective',
+    col_method:'Methodology', col_findings:'Key findings', col_decision:'Screening decision', col_note:'Notes',
+    docTitle:'Systematic Literature Review Summary Table', docCount:n=>`Number of documents: ${n}`,
+    sumHead:'Screening summary', sumCount:'Count', sumTotal:'Total'
+  }
+};
+let lang = localStorage.getItem('sa_lang') || 'th';
+const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === 'function' ? v(...a) : (v ?? k); };
+
+/* ================= ตั้งค่าพื้นฐาน ================= */
+Chart.register(ChartDataLabels);
+Chart.defaults.font.family = "'Sarabun', sans-serif";
+const PALETTE = ['#4f46e5','#06b6d4','#f59e0b','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#84cc16','#0ea5e9','#a855f7','#64748b','#eab308','#22c55e'];
+const $ = id => document.getElementById(id);
+let rawRows = [], records = [], view = [];
+const charts = {}, defs = {}, state = {};
+let sortKey = 'no', sortDir = 1;
+let statusState = {key:'stNoFile', args:[]};
+
+const STOP = new Set(('การ ความ ของ ใน และ ที่ ผ่าน ตาม แนว เพื่อ กับ ต่อ โดย จาก เป็น มี ให้ ซึ่ง ด้วย หรือ แห่ง กรณี สู่ อย่าง ได้ ไป มา นี้ นั้น ระหว่าง ทาง เชิง ภายใต้ ใต้ ภาย ยุค ศึกษา ' +
+  'the of and in a an to for on with by from at as is are its into toward towards study case using based').split(' '));
+
+/* ================= สลับภาษา ================= */
+function applyStatic(){
+  document.documentElement.lang = lang;
+  document.title = t('pageTitle');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.innerHTML = t(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  $('langTH').classList.toggle('active', lang === 'th');
+  $('langEN').classList.toggle('active', lang === 'en');
+}
+function setStatus(key, ...args){ statusState = {key, args}; $('status').innerHTML = t(key, ...args); }
+
+function setLang(l){
+  if(l === lang) return;
+  const oldDup = I18N[lang].dupNote;
+  lang = l; localStorage.setItem('sa_lang', l);
+  applyStatic();
+  setStatus(statusState.key, ...statusState.args);
+  if(records.length){
+    records.forEach(r => { if(r.note === oldDup) r.note = t('dupNote'); });
+    rebuildResults();
+  }
+}
+$('langTH').onclick = () => setLang('th');
+$('langEN').onclick = () => setLang('en');
+
+/* ================= อัปโหลดไฟล์ ================= */
+const drop = $('drop'), fileInput = $('fileInput');
+drop.onclick = () => fileInput.click();
+fileInput.onchange = e => handleFile(e.target.files[0]);
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => handleFile(e.dataTransfer.files[0]));
+
+function handleFile(f){
+  if(!f) return;
+  Papa.parse(f, {
+    header:true, skipEmptyLines:true,
+    transformHeader: h => h.replace(/^\uFEFF/,'').trim(),
+    complete: r => { rawRows = r.data; setStatus('stLoaded', esc(f.name), rawRows.length); $('btnAnalyze').disabled = false; },
+    error: err => setStatus('stError', esc(err.message))
+  });
+}
+
+/* ================= รีเซ็ตหน้า ================= */
+function destroyCharts(){
+  Object.values(charts).forEach(c => c.destroy());
+  Object.keys(charts).forEach(k => delete charts[k]);
+  $('chartGrid').innerHTML = '';
+}
+function resetAll(){
+  if((rawRows.length || records.length) && !confirm(t('confirmReset'))) return;
+  rawRows = []; records = []; view = [];
+  destroyCharts();
+  Object.keys(state).forEach(k => delete state[k]);
+  Object.keys(defs).forEach(k => delete defs[k]);
+  $('kpis').innerHTML = ''; $('srHead').innerHTML = ''; $('srBody').innerHTML = ''; $('srCount').textContent = '';
+  fileInput.value = ''; $('srSearch').value = ''; $('srFilter').value = 'all';
+  $('optClean').checked = true; $('optSize').selectedIndex = 0;
+  sortKey = 'no'; sortDir = 1;
+  $('btnAnalyze').disabled = true;
+  $('results').style.display = 'none'; $('fabReset').style.display = 'none';
+  setStatus('stNoFile');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+$('btnReset').onclick = resetAll;
+$('fabReset').onclick = resetAll;
+
+/* ================= ฟังก์ชันช่วย ================= */
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function g(row, name){ const k = Object.keys(row).find(k => k.trim().toLowerCase() === name.toLowerCase()); return k ? (row[k] ?? '') : ''; }
+function joinThai(s){ return s.replace(/([\u0E00-\u0E7F])\s+(?=[\u0E00-\u0E7F])/g, '$1'); }
+function cleanText(s){ s = String(s ?? '').trim(); if($('optClean').checked) s = joinThai(s); return s.replace(/\s{2,}/g,' '); }
+function countBy(arr){ const m = new Map(); arr.forEach(v => m.set(v, (m.get(v)||0)+1)); return [...m.entries()].sort((a,b) => b[1]-a[1]); }
+function trunc(s, n=45){ return s.length > n ? s.slice(0, n-1) + '…' : s; }
+
+const segmenter = (window.Intl && Intl.Segmenter) ? new Intl.Segmenter('th', {granularity:'word'}) : null;
+function tokenize(txt){
+  const text = joinThai(txt).toLowerCase();
+  const toks = segmenter ? [...segmenter.segment(text)].filter(x => x.isWordLike).map(x => x.segment)
+                         : text.split(/[^\p{L}\p{M}\p{N}]+/u);
+  return toks.map(w => w.trim()).filter(w => w.length >= 2 && !STOP.has(w) && !/^\d+$/.test(w));
+}
+function docType(r){
+  if(r.publication) return 'journal';
+  if(/มหาวิทยาลัย|university|สถาบัน|college/i.test(r.publisher)) return 'thesis';
+  if(r.publisher) return 'book';
+  return 'unknown';
+}
+/* ค่าที่แสดงผลในตาราง/ไฟล์ส่งออก ตามภาษาปัจจุบัน */
+function display(r, k){
+  if(k === 'type') return t('type_' + r.type);
+  if(k === 'lang') return t('lang_' + r.lang);
+  if(k === 'decision') return t('dec_' + r.decision);
+  return r[k] ?? '';
+}
+
+/* ================= วิเคราะห์ข้อมูล ================= */
+$('btnAnalyze').onclick = analyze;
+
+function analyze(){
+  if(!rawRows.length) return alert(t('alertNoFile'));
+  const seen = new Set();
+  records = rawRows.map(row => {
+    const authorsList = cleanText(g(row,'Authors')).split(';').map(a => a.trim()).filter(Boolean);
+    const title = cleanText(g(row,'Title')), publication = cleanText(g(row,'Publication')), publisher = cleanText(g(row,'Publisher'));
+    const yr = parseInt(g(row,'Year'));
+    const vol = String(g(row,'Volume')).trim(), num = String(g(row,'Number')).trim(), pages = String(g(row,'Pages')).trim();
+    const m = pages.match(/(\d+)\s*[-–]\s*(\d+)/);
+    const pageCount = (m && +m[2] >= +m[1]) ? (+m[2] - +m[1] + 1) : null;
+    const key = joinThai(title).toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+    const dup = !!key && seen.has(key); if(key) seen.add(key);
+    const tokens = [...new Set(tokenize(title))];
+    const r = { authorsList, authors: authorsList.join('; '), title, publication, publisher,
+      year: isNaN(yr) ? '' : yr, volno: vol ? vol + (num ? ` (${num})` : '') : '', pages, pageCount,
+      source: publication || publisher || '', dup, tokens, keywords: tokens.slice(0,5).join(', '),
+      objective:'', method:'', findings:'', note: dup ? t('dupNote') : '', decision: dup ? 'Exclude' : 'Include' };
+    r.type = docType(r);
+    r.lang = /[\u0E00-\u0E7F]/.test(title) ? 'th' : 'other';
+    return r;
+  }).filter(r => r.title || r.authors);
+  records.forEach((r,i) => { r.id = i; r.no = i + 1; });
+
+  rebuildResults();
+  $('results').style.display = 'block';
+  $('fabReset').style.display = 'inline-block';
+  $('results').scrollIntoView({behavior:'smooth'});
+}
+
+function rebuildResults(){
+  destroyCharts();
+  renderKPIs();
+  buildCharts();
+  buildTableHead();
+  renderTable();
+}
+
+/* ================= KPI ================= */
+function renderKPIs(){
+  const years = records.map(r => r.year).filter(Boolean);
+  const authors = new Set(records.flatMap(r => r.authorsList));
+  const sources = new Set(records.map(r => r.source).filter(Boolean));
+  const avgA = records.length ? (records.reduce((s,r) => s + r.authorsList.length, 0) / records.length).toFixed(1) : 0;
+  const dups = records.filter(r => r.dup).length;
+  const items = [
+    ['k1', records.length], ['k2', records.length - dups],
+    ['k3', years.length ? `${Math.min(...years)}–${Math.max(...years)}` : '-'],
+    ['k4', sources.size], ['k5', authors.size], ['k6', avgA]
+  ];
+  $('kpis').innerHTML = items.map(([l,v],i) => `<div class="kpi" style="border-color:${PALETTE[i]}"><div class="v">${v}</div><div class="l">${t(l)}</div></div>`).join('');
+}
+
+/* ================= คอนฟิกกราฟ (s = ตัวคูณขนาด, show = แสดงตัวเลข) ================= */
+const bgPlugin = { id:'whiteBg', beforeDraw(c){ const x = c.ctx; x.save(); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.restore(); } };
+const labelFn = ctx => ctx.dataset.data[ctx.dataIndex] > 0;
+
+function makeConfig(def, s, show){
+  const isRound = ['pie','doughnut','polarArea'].includes(def.type);
+  const total = isRound ? def.datasets[0].data.reduce((a,b) => a+b, 0) : 0;
+  const datasets = def.datasets.map((d,i) => ({
+    ...d, data:[...d.data],
+    backgroundColor: d.backgroundColor || ((isRound || def.multiColor) ? def.labels.map((_,j) => PALETTE[j % PALETTE.length] + (def.type==='polarArea' ? 'cc' : '')) : PALETTE[i % PALETTE.length]),
+    borderColor: def.type==='line' ? PALETTE[i] : (isRound ? '#fff' : undefined),
+    pointBackgroundColor: PALETTE[i],
+    borderWidth: def.type==='line' ? 3*s : (isRound ? 2*s : 0),
+    borderRadius: def.type==='bar' ? 5*s : 0,
+    pointRadius: def.type==='line' ? 5*s : undefined,
+    tension: .3
+  }));
+  const tickFont = {size:12*s}, axisTitle = tt => ({display:!!tt, text:tt, font:{size:14*s, weight:'600'}, color:'#334155'});
+  const opt = {
+    responsive: s === 1, maintainAspectRatio:false,
+    animation: s === 1 ? {duration:600} : false,
+    devicePixelRatio: s === 1 ? undefined : 1,
+    indexAxis: def.horizontal ? 'y' : 'x',
+    layout:{padding:{top:16*s, right:(def.horizontal ? 50 : 24)*s, left:12*s, bottom:12*s}},
+    plugins:{
+      title:{display:true, text:def.title, font:{size:18*s, weight:'700'}, color:'#1e293b', padding:{bottom:14*s}},
+      legend:{display: def.legend ?? isRound, position: isRound ? 'right' : 'top', labels:{font:{size:13*s}, boxWidth:16*s, padding:12*s}},
+      tooltip:{enabled: s === 1, callbacks:{ title: items => def.fullLabels ? def.fullLabels[items[0].dataIndex] : items[0].label }},
+      datalabels:{
+        display: show ? labelFn : false,
+        color: (isRound || def.stacked) ? '#fff' : '#1e293b',
+        anchor: (isRound || def.stacked) ? 'center' : 'end',
+        align: (isRound || def.stacked) ? 'center' : (def.horizontal ? 'right' : 'top'),
+        font:{size:13*s, weight:'700'},
+        formatter: v => isRound ? `${v} (${(v/total*100).toFixed(1)}%)` : v
+      }
+    }
+  };
+  if(def.type === 'polarArea'){
+    opt.scales = { r:{ ticks:{font:tickFont, precision:0, backdropColor:'transparent'}, pointLabels:{font:{size:12*s}} } };
+  } else if(!isRound){
+    opt.scales = {
+      x:{stacked:!!def.stacked, beginAtZero:true, grid:{display:!!def.horizontal, color:'#e2e8f0'}, ticks:{font:tickFont, precision:0, color:'#475569'}, title:axisTitle(def.xTitle)},
+      y:{stacked:!!def.stacked, beginAtZero:true, grid:{display:!def.horizontal, color:'#e2e8f0'}, ticks:{font:tickFont, precision:0, color:'#475569'}, title:axisTitle(def.yTitle)}
+    };
+  }
+  return { type:def.type, data:{labels:[...def.labels], datasets}, options:opt, plugins:[bgPlugin] };
+}
+
+/* ================= แสดงกราฟ + ปุ่ม ================= */
+function renderChart(key, def, wide=false){
+  defs[key] = def;
+  state[key] = state[key] || {show:false};          // คงสถานะแสดงตัวเลขไว้เมื่อสลับภาษา
+  const show = state[key].show;
+  const card = document.createElement('div');
+  card.className = 'chart-card' + (wide ? ' wide' : '');
+  card.innerHTML = `<div class="chart-tools">
+      <button class="btn-sm ${show ? 'active' : ''}" data-act="toggle">${show ? t('hideNum') : t('showNum')}</button>
+      <button class="btn-sm primary" data-act="png">${t('dlPng')}</button>
+    </div><div class="chart-box"><canvas></canvas></div>`;
+  $('chartGrid').appendChild(card);
+  charts[key] = new Chart(card.querySelector('canvas'), makeConfig(def, 1, show));
+
+  card.querySelector('[data-act=toggle]').onclick = e => {
+    state[key].show = !state[key].show;
+    charts[key].options.plugins.datalabels.display = state[key].show ? labelFn : false;
+    charts[key].update();
+    e.currentTarget.classList.toggle('active', state[key].show);
+    e.currentTarget.textContent = state[key].show ? t('hideNum') : t('showNum');
+  };
+  card.querySelector('[data-act=png]').onclick = () => downloadPNG(key);
+}
+
+async function downloadPNG(key){
+  await document.fonts.ready;
+  const [W, H] = $('optSize').value.split('x').map(Number);
+  const s = W / 850;
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-100000px;top:0';
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H; c.style.width = W + 'px'; c.style.height = H + 'px';
+  holder.appendChild(c); document.body.appendChild(holder);
+  const ch = new Chart(c, makeConfig(defs[key], s, state[key].show));
+  ch.update('none');
+  const url = c.toDataURL('image/png');
+  ch.destroy(); holder.remove();
+  const a = document.createElement('a');
+  a.href = url; a.download = `${defs[key].file}_${lang.toUpperCase()}_${W}x${H}.png`; a.click();
+}
+
+/* ================= สร้างกราฟทั้งหมด ================= */
+function buildCharts(){
+  const NA = '__NA__';
+  const years = records.map(r => r.year).filter(Boolean);
+  const yKeys = [];
+  if(years.length){ for(let y = Math.min(...years); y <= Math.max(...years); y++) yKeys.push(String(y)); }
+  const yCounts = yKeys.map(y => records.filter(r => String(r.year) === y).length);
+  const noYear = records.filter(r => !r.year).length;
+  const yKeysAll = noYear ? [...yKeys, NA] : yKeys;
+  const yLabelsAll = yKeysAll.map(y => y === NA ? t('unknown') : y);
+  const yCountsAll = noYear ? [...yCounts, noYear] : yCounts;
+  const matchYear = (r, y) => y === NA ? !r.year : String(r.year) === y;
+
+  renderChart('year', {type:'bar', file:'01_publications_by_year', title:t('c_year'),
+    labels:yLabelsAll, datasets:[{label:t('ds_count'), data:yCountsAll}], xTitle:t('ax_year'), yTitle:t('ax_count')});
+
+  let cum = 0;
+  renderChart('cum', {type:'line', file:'02_cumulative_trend', title:t('c_cum'),
+    labels:yKeys, datasets:[{label:t('ds_cum'), data:yCounts.map(v => cum += v), fill:true, backgroundColor:'rgba(79,70,229,0.15)'}],
+    xTitle:t('ax_year'), yTitle:t('ax_cum')});
+
+  const types = countBy(records.map(r => r.type));
+  renderChart('type', {type:'doughnut', file:'03_document_types', title:t('c_type'),
+    labels:types.map(x => t('type_' + x[0])), datasets:[{label:t('ds_n'), data:types.map(x => x[1])}]});
+
+  const langs = countBy(records.map(r => r.lang));
+  renderChart('lang', {type:'pie', file:'04_language', title:t('c_lang'),
+    labels:langs.map(x => t('lang_' + x[0])), datasets:[{label:t('ds_n'), data:langs.map(x => x[1])}]});
+
+  renderChart('stack', {type:'bar', stacked:true, legend:true, file:'05_year_by_type', title:t('c_stack'),
+    labels:yLabelsAll, xTitle:t('ax_year'), yTitle:t('ax_count'),
+    datasets:types.map(([code]) => ({label:t('type_' + code), data:yKeysAll.map(y => records.filter(r => r.type === code && matchYear(r, y)).length)}))}, true);
+
+  const src = countBy(records.map(r => r.source || NA)).slice(0,10).map(([k,v]) => [k === NA ? t('unknown') : k, v]);
+  renderChart('src', {type:'bar', horizontal:true, multiColor:true, file:'06_top_sources', title:t('c_src'),
+    labels:src.map(x => trunc(x[0], 55)), fullLabels:src.map(x => x[0]), datasets:[{label:t('ds_count'), data:src.map(x => x[1])}], xTitle:t('ax_count')}, true);
+
+  const au = countBy(records.flatMap(r => r.authorsList)).slice(0,10);
+  renderChart('authors', {type:'bar', horizontal:true, multiColor:true, file:'07_top_authors', title:t('c_authors'),
+    labels:au.map(x => trunc(x[0], 40)), fullLabels:au.map(x => x[0]), datasets:[{label:t('ds_count'), data:au.map(x => x[1])}], xTitle:t('ax_count')});
+
+  const aCounts = [1,2,3,4,5].map(n => records.filter(r => n === 5 ? r.authorsList.length >= 5 : r.authorsList.length === n).length);
+  renderChart('acount', {type:'bar', multiColor:true, file:'08_authors_per_paper', title:t('c_acount'),
+    labels:[1,2,3,4,5].map(n => t('aBin', n)), datasets:[{label:t('ds_count'), data:aCounts}], xTitle:t('ax_nAuthors'), yTitle:t('ax_count')});
+
+  const kw = countBy(records.flatMap(r => r.tokens)).slice(0,15);
+  renderChart('kw', {type:'bar', horizontal:true, multiColor:true, file:'09_top_keywords', title:t('c_kw'),
+    labels:kw.map(x => x[0]), datasets:[{label:t('ds_freq'), data:kw.map(x => x[1])}], xTitle:t('ax_freq')}, true);
+
+  const pBins = [[1,10],[11,15],[16,20],[21,30],[31,1e9]];
+  const pLabels = [], pData = [];
+  pBins.forEach(([a,b]) => { const n = records.filter(r => r.pageCount && r.pageCount >= a && r.pageCount <= b).length; if(n){ pLabels.push(t('pBin', a, b)); pData.push(n); } });
+  const noPage = records.filter(r => !r.pageCount).length; if(noPage){ pLabels.push(t('unknown')); pData.push(noPage); }
+  renderChart('pages', {type:'polarArea', file:'10_page_length', title:t('c_pages'),
+    labels:pLabels, datasets:[{label:t('ds_n'), data:pData}]});
+}
+
+/* ================= ตาราง Systematic Review ================= */
+const SR_COLS = ['no','authors','year','title','source','volno','pages','type','lang','keywords','objective','method','findings','decision','note'];
+const EDITABLE = new Set(['objective','method','findings','note']);
+const DECISIONS = ['Include','Exclude','Pending'];
+
+function buildTableHead(){
+  $('srHead').innerHTML = SR_COLS.map(k =>
+    `<th data-k="${k}" class="${EDITABLE.has(k) || k === 'decision' ? 'nosort' : ''}">${t('col_' + k)} ${k === sortKey ? (sortDir > 0 ? '▲' : '▼') : ''}</th>`).join('');
+  $('srHead').querySelectorAll('th:not(.nosort)').forEach(th => th.onclick = () => {
+    const k = th.dataset.k; sortDir = (sortKey === k) ? -sortDir : 1; sortKey = k; buildTableHead(); renderTable();
+  });
+}
+
+function renderTable(){
+  const q = $('srSearch').value.trim().toLowerCase(), f = $('srFilter').value;
+  view = records.filter(r => (!q || [r.title, r.authors, r.source, r.keywords, r.year].join(' ').toLowerCase().includes(q)) && (f === 'all' || r.decision === f));
+  view.sort((a,b) => { const x = display(a, sortKey), y = display(b, sortKey);
+    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), lang)) * sortDir; });
+  $('srBody').innerHTML = view.map(r => `<tr data-id="${r.id}" class="${r.dup ? 'dup' : ''}">` + SR_COLS.map(k => {
+    if(EDITABLE.has(k)) return `<td contenteditable="true" data-f="${k}">${esc(r[k])}</td>`;
+    if(k === 'decision') return `<td><select data-f="decision">${DECISIONS.map(v => `<option value="${v}" ${r.decision === v ? 'selected' : ''}>${t('dec_' + v)}</option>`).join('')}</select></td>`;
+    if(k === 'type') return `<td><span class="tag">${esc(display(r,k))}</span></td>`;
+    return `<td class="${k === 'title' ? 'title' : ''}">${esc(display(r,k)) || '-'}</td>`;
+  }).join('') + '</tr>').join('');
+  $('srCount').textContent = t('srCount', view.length, records.length);
+}
+
+$('srBody').addEventListener('input', e => {
+  const td = e.target.closest('[data-f]'); if(!td || td.tagName !== 'TD') return;
+  records[+td.closest('tr').dataset.id][td.dataset.f] = td.innerText.trim();
+});
+$('srBody').addEventListener('change', e => {
+  if(e.target.dataset.f === 'decision') records[+e.target.closest('tr').dataset.id].decision = e.target.value;
+});
+$('srSearch').addEventListener('input', renderTable);
+$('srFilter').addEventListener('change', renderTable);
+
+/* ================= ดาวน์โหลดตาราง ================= */
+const headers = () => SR_COLS.map(k => t('col_' + k));
+function exportRows(){ return view.map((r,i) => SR_COLS.map(k => k === 'no' ? i+1 : display(r,k))); }
+function saveBlob(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const fname = ext => `systematic_review_${lang.toUpperCase()}.${ext}`;
+
+$('dlXlsx').onclick = () => {
+  const ws = XLSX.utils.aoa_to_sheet([headers(), ...exportRows()]);
+  ws['!cols'] = [6,35,8,60,35,12,10,24,12,30,35,30,40,18,22].map(w => ({wch:w}));
+  ws['!autofilter'] = {ref: ws['!ref']};
+  const sum = [[t('sumHead'), t('sumCount')], ...DECISIONS.map(d => [t('dec_' + d), view.filter(r => r.decision === d).length]), [t('sumTotal'), view.length]];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Systematic Review');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'Summary');
+  XLSX.writeFile(wb, fname('xlsx'));
+};
+
+$('dlCsv').onclick = () => {
+  const csv = Papa.unparse({fields: headers(), data: exportRows()});
+  saveBlob(new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'}), fname('csv'));
+};
+
+$('dlDoc').onclick = () => {
+  const head = headers().map(h => `<th>${esc(h)}</th>`).join('');
+  const body = exportRows().map(r => '<tr>' + r.map(v => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8">
+  <style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:36pt}div.Section1{page:Section1}
+  body{font-family:'TH SarabunPSK','Sarabun',sans-serif;font-size:14pt}table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid #555;padding:4px;vertical-align:top;font-size:12pt}th{background:#dbe4ff}</style></head>
+  <body><div class="Section1"><h2 style="text-align:center">${t('docTitle')}</h2>
+  <p>${t('docCount', view.length)}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></body></html>`;
+  saveBlob(new Blob(['\uFEFF' + html], {type:'application/msword'}), fname('doc'));
+};
+
+/* ================= เริ่มต้น ================= */
+applyStatic();
+setStatus('stNoFile');
+</script>
+</body>
+</html>
